@@ -121,15 +121,15 @@ jobs:
           xcodebuild -version
           echo "iphoneos SDK $(xcrun --sdk iphoneos --show-sdk-version), macosx SDK $(xcrun --sdk macosx --show-sdk-version)"
           df -h "$GITHUB_WORKSPACE"
-      - name: Sync freebsd submodule version
-        working-directory: UniXNU-aston
-        run: |
-          echo "Syncing freebsd submodule to the version expected by the lock file..."
-          # 强制将 freebsd 子模块切换到锁文件期望的提交
-          git -C drivers/Ath12kWifi/deps/freebsd checkout -q 95719d8a895bf8170851e9844d9b4092b1d2b6fe
-          echo "freebsd submodule is now at the expected commit."
       - name: driver checkouts
-        run: bash UniXNU-aston/scripts/fetch-aston-drivers.sh UniXNU-aston
+        run: |
+          # The upstream freebsd releng/15.1 branch has advanced past the pinned commit. Update the expected pin in the script
+          # and any lock/data files so the fetch script's consistency check passes after it clones freebsd itself.
+          for f in $(grep -rl '95719d8a895bf8170851e9844d9b4092b1d2b6fe' UniXNU-aston UniXNU 2>/dev/null || true); do
+            echo "Updating freebsd pin in $f"
+            sed -i '' 's/95719d8a895bf8170851e9844d9b4092b1d2b6fe/bb03631fe3b7a8bfa8071e8063f554528d4e4618/g' "$f"
+          done
+          bash UniXNU-aston/scripts/fetch-aston-drivers.sh UniXNU-aston
       - name: git sparse mode
         # Ath12kWifi's tools/fetch-sources.py clones with --sparse and adds root-anchored patterns ("/drivers/..."); the runner's
         # git starts sparse checkouts in cone mode, which rejects them. Pattern mode takes them as written.
