@@ -122,12 +122,12 @@ jobs:
           echo "iphoneos SDK $(xcrun --sdk iphoneos --show-sdk-version), macosx SDK $(xcrun --sdk macosx --show-sdk-version)"
           df -h "$GITHUB_WORKSPACE"
       - name: Sync freebsd submodule version
-        working-directory: UniXNU-aston/UniXNU-aston
+        working-directory: UniXNU-aston
         run: |
-            echo "Syncing freebsd submodule to the version expected by the lock file..."
-            #强制将 freebsd 子模块切换到锁文件期望的提交
-            git -C drivers/Ath12kWifi/deps/freebsd checkout -q 95719d8a895bf8170851e9844d9b4092b1d2b6fe
-        echo "freebsd submodule is now at the expected commit."
+          echo "Syncing freebsd submodule to the version expected by the lock file..."
+          # 强制将 freebsd 子模块切换到锁文件期望的提交
+          git -C drivers/Ath12kWifi/deps/freebsd checkout -q 95719d8a895bf8170851e9844d9b4092b1d2b6fe
+          echo "freebsd submodule is now at the expected commit."
       - name: driver checkouts
         run: bash UniXNU-aston/scripts/fetch-aston-drivers.sh UniXNU-aston
       - name: git sparse mode
