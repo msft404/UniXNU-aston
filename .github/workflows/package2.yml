@@ -1,4 +1,4 @@
-name: package
+name: package2
 
 # The OnePlus Ace 3 (aston) iOS 27 (iPhone17,2 identity, branch ios27) kernel and payload on a macOS runner: the 24A446 kernel (xnu-12377) needs Xcode's clang, and the
 # Data seed, the Metal plugin (Mesa Turnip + metal2vulkan, scripts/build-adreno-metal-plugin.py --target ios27 through the payload
