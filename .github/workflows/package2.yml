@@ -165,15 +165,9 @@ jobs:
               echo "Added import sys"
             fi
             perl -pi -e 's/subprocess\.run\(\["python3"/subprocess.run([sys.executable/' "$bs"
-            echo "Patched build-supplicant.py to use sys.executable"
+            perl -pi -e 's|str\(root / "tools/prepare-supplicant\.py"\)\], check=True|str(root / "tools/prepare-supplicant.py")], check=True, cwd=root|' "$bs"
+            echo "Patched build-supplicant.py (sys.executable + cwd=root)"
             grep -n 'prepare-supplicant' "$bs" || true
-          fi
-
-          ps=UniXNU-aston/drivers/Ath12kWifi/tools/prepare-supplicant.py
-          if [ -f "$ps" ]; then
-            mkdir -p "$WORK/logs"
-            (cd UniXNU-aston/drivers/Ath12kWifi && python3 tools/prepare-supplicant.py) 2>&1 | tee "$WORK/logs/prepare-supplicant.log"
-            echo "prepare-supplicant.py exited with ${PIPESTATUS[0]}"
           fi
 
           exit 0
@@ -272,10 +266,20 @@ jobs:
           # scratch buffer, now allocated at run time. Its firmware is not part of this build (root image object "Wifi").
           ASTON_WIFI: "1"
         run: |
+          set -x
           trap 'df -h . || true' EXIT
           ./unixnu defconfig aston_ios27_defconfig -D ../UniXNU-aston
           ./unixnu fetch -D ../UniXNU-aston
           ./unixnu ipsw fetch -D ../UniXNU-aston
+          # Surface prepare-supplicant.py errors directly in the Actions log before the long build.
+          if [ -f ../UniXNU-aston/drivers/Ath12kWifi/tools/prepare-supplicant.py ]; then
+            echo "=== prepare-supplicant.py dry run ==="
+            (cd ../UniXNU-aston/drivers/Ath12kWifi && python3 tools/prepare-supplicant.py) 2>&1 || {
+              echo "::error::prepare-supplicant.py failed; see output above"
+              exit 1
+            }
+            echo "=== prepare-supplicant.py succeeded ==="
+          fi
           # One invocation: a new Data seed (--init-data) is made before the kernel, which binds its volume UUID.
           args=()
           if [ "$INIT_DATA" = true ]; then args+=(--init-data); fi
