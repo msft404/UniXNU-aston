@@ -160,8 +160,11 @@ jobs:
 
           bs=UniXNU-aston/drivers/Ath12kWifi/tools/build-supplicant.py
           if [ -f "$bs" ]; then
-            perl -0777 -pi -e 's/^/import sys\n/ unless /^import sys\b/m' "$bs"
-            perl -pi -e 's/subprocess\.run\(\["python3"/subprocess.run([sys.executable"/' "$bs"
+            if ! grep -q '^import sys' "$bs"; then
+              { printf 'import sys\n'; cat "$bs"; } > "$bs.tmp" && mv "$bs.tmp" "$bs"
+              echo "Added import sys"
+            fi
+            perl -pi -e 's/subprocess\.run\(\["python3"/subprocess.run([sys.executable/' "$bs"
             echo "Patched build-supplicant.py to use sys.executable"
             grep -n 'prepare-supplicant' "$bs" || true
           fi
