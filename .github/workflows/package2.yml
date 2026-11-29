@@ -130,6 +130,22 @@ jobs:
             echo "::warning::fetch-aston-drivers.sh exited with $rc; continuing because the drivers and FreeBSD source were fetched before the pin check"
           fi
           exit 0
+      - name: Pin FreeBSD to the locked commit
+        run: |
+          fb=UniXNU-aston/drivers/Ath12kWifi/deps/freebsd
+          lock=95719d8a895bf8170851e9844d9b4092b1d2b6fe
+          if [ -d "$fb/.git" ]; then
+            git -C "$fb" fetch --unshallow origin releng/15.1 2>/dev/null || \
+              git -C "$fb" fetch origin releng/15.1 2>/dev/null || true
+            if git -C "$fb" checkout -q "$lock"; then
+              echo "FreeBSD pinned to $lock"
+            else
+              echo "::warning::could not checkout $lock; leaving FreeBSD at current HEAD"
+            fi
+          else
+            echo "::warning::FreeBSD checkout not found at $fb"
+          fi
+          git -C "$fb" rev-parse HEAD || true
       - name: git sparse mode
         # Ath12kWifi's tools/fetch-sources.py clones with --sparse and adds root-anchored patterns ("/drivers/..."); the runner's
         # git starts sparse checkouts in cone mode, which rejects them. Pattern mode takes them as written.
