@@ -214,11 +214,43 @@ jobs:
         env:
           zap: ${{ secrets.ASTON_A740_ZAP_B64 }}
         run: |
+          set -e
+          pin_json=UniXNU-aston/scripts/data/aston-gpu-inputs.json
+          zap_key=qcom/sm8550/aston/a740_zap.mbn
+          zap_file=UniXNU-aston/.cache/firmware/aston-gpu/$zap_key
+          expected_bytes=12088
+          expected_sha=d099257a17184b2e5076d21dae9aebeedf8456092e71a3c5ba3de147b2f31b3f
           if [ -n "$zap" ]; then
-            mkdir -p UniXNU-aston/.cache/firmware/aston-gpu/qcom/sm8550/aston
-            printf '%s' "$zap" | base64 -d > UniXNU-aston/.cache/firmware/aston-gpu/qcom/sm8550/aston/a740_zap.mbn
+            mkdir -p "$(dirname "$zap_file")"
+            printf '%s' "$zap" | base64 -d > "$zap_file"
+            bytes=$(wc -c < "$zap_file" | tr -d ' ')
+            sha=$(shasum -a 256 "$zap_file" | awk '{print $1}')
+            echo "Decoded ZAP: $bytes bytes, sha256 $sha"
+            if [ "$bytes" != "$expected_bytes" ] || [ "$sha" != "$expected_sha" ]; then
+              echo "::error::ZAP mismatch: expected $expected_bytes bytes and $expected_sha"
+              echo "::error::Got $bytes bytes and $sha"
+              echo "::error::Check that ASTON_A740_ZAP_B64 holds base64 -w 0 ASTON_A740_ZAP_B64.mbn, one line without spaces"
+              exit 1
+            fi
+            python3 - "$pin_json" "$zap_key" "$bytes" "$sha" <<'PY'
+import json, sys
+path, key, nbytes, sha = sys.argv[1:5]
+d = json.load(open(path))
+d['firmware']['files'][key]['bytes'] = int(nbytes)
+d['firmware']['files'][key]['sha256'] = sha
+json.dump(d, open(path, 'w'), indent=2)
+PY
+            echo "Updated $pin_json to match the Ace 3 ZAP"
           else
             echo "::warning::no ASTON_A740_ZAP_B64: the kernel carries an empty ZAP image and the GPU stays off"
+            python3 - "$pin_json" "$zap_key" <<'PY'
+import json, sys
+path, key = sys.argv[1:3]
+d = json.load(open(path))
+d['firmware']['files'][key]['sha256'] = ''
+json.dump(d, open(path, 'w'), indent=2)
+PY
+            echo "Cleared the ZAP pin in $pin_json; build-adreno740-kits.py will use the empty ZAP branch"
           fi
       - name: seed cache identity
         id: seed-key
