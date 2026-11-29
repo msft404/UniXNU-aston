@@ -1,4 +1,4 @@
-name: package2
+name: package3
 
 # The OnePlus Ace 3 (aston) iOS 27 (iPhone17,2 identity, branch ios27) kernel and payload on a macOS runner: the 24A446 kernel (xnu-12377) needs Xcode's clang, and the
 # Data seed, the Metal plugin (Mesa Turnip + metal2vulkan, scripts/build-adreno-metal-plugin.py --target ios27 through the payload
@@ -130,8 +130,9 @@ jobs:
             echo "::warning::fetch-aston-drivers.sh exited with $rc; continuing because the drivers and FreeBSD source were fetched before the pin check"
           fi
           exit 0
-      - name: Pin FreeBSD to the locked commit
+      - name: Pin FreeBSD and align python3
         run: |
+          set +e
           fb=UniXNU-aston/drivers/Ath12kWifi/deps/freebsd
           lock=95719d8a895bf8170851e9844d9b4092b1d2b6fe
           if [ -d "$fb/.git" ]; then
@@ -146,6 +147,36 @@ jobs:
             echo "::warning::FreeBSD checkout not found at $fb"
           fi
           git -C "$fb" rev-parse HEAD || true
+
+          if command -v brew >/dev/null 2>&1; then
+            py315="$(brew --prefix)/opt/python@3.15/bin"
+            if [ -d "$py315" ]; then
+              echo "$py315" >> "$GITHUB_PATH"
+              export PATH="$py315:$PATH"
+              echo "Prepended $py315 to PATH"
+            fi
+          fi
+
+          bs=UniXNU-aston/drivers/Ath12kWifi/tools/build-supplicant.py
+          if [ -f "$bs" ] && ! grep -q 'sys.executable' "$bs"; then
+            python3 - "$bs" <<'PY'
+import pathlib, sys
+p = pathlib.Path(sys.argv[1])
+s = p.read_text()
+s = s.replace(
+    'subprocess.run(["python3", str(root / "tools/prepare-supplicant.py")]',
+    'subprocess.run([sys.executable, str(root / "tools/prepare-supplicant.py")]',
+)
+p.write_text(s)
+PY
+            echo "Patched build-supplicant.py to use sys.executable"
+          fi
+
+          if [ -f UniXNU-aston/drivers/Ath12kWifi/tools/prepare-supplicant.py ]; then
+            (cd UniXNU-aston/drivers/Ath12kWifi && python3 tools/prepare-supplicant.py) 2>&1 | tee /tmp/prepare-supplicant.log
+            echo "prepare-supplicant.py exited with ${PIPESTATUS[0]}"
+          fi
+          exit 0
       - name: git sparse mode
         # Ath12kWifi's tools/fetch-sources.py clones with --sparse and adds root-anchored patterns ("/drivers/..."); the runner's
         # git starts sparse checkouts in cone mode, which rejects them. Pattern mode takes them as written.
@@ -290,6 +321,7 @@ jobs:
             ${{ env.WORK }}/tree/build/xnu/fileset-reference/*/*-build.log
             ${{ env.WORK }}/tree/build/xnu/fileset-reference/*/native-stubs.c
             ${{ env.WORK }}/tree/build/xnu/fileset-reference/*/omitted-unavailable-forced-exports.json
+            /tmp/prepare-supplicant.log
       # A failed prelink can be rerun offline with emit_prelink.py and the iPhone17,2 kernelcache: the native kernel, the
       # release reference it is matched with, and the pairing map, so one CI run is enough to bisect a layout or binding error.
       - name: prelink inputs
