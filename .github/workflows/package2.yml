@@ -133,6 +133,7 @@ jobs:
       - name: Pin FreeBSD and align python3
         run: |
           set +e
+
           fb=UniXNU-aston/drivers/Ath12kWifi/deps/freebsd
           lock=95719d8a895bf8170851e9844d9b4092b1d2b6fe
           if [ -d "$fb/.git" ]; then
@@ -158,24 +159,20 @@ jobs:
           fi
 
           bs=UniXNU-aston/drivers/Ath12kWifi/tools/build-supplicant.py
-          if [ -f "$bs" ] && ! grep -q 'sys.executable' "$bs"; then
-            python3 - "$bs" <<'PY'
-import pathlib, sys
-p = pathlib.Path(sys.argv[1])
-s = p.read_text()
-s = s.replace(
-    'subprocess.run(["python3", str(root / "tools/prepare-supplicant.py")]',
-    'subprocess.run([sys.executable, str(root / "tools/prepare-supplicant.py")]',
-)
-p.write_text(s)
-PY
+          if [ -f "$bs" ]; then
+            perl -0777 -pi -e 's/^/import sys\n/ unless /^import sys\b/m' "$bs"
+            perl -pi -e 's/subprocess\.run\(\["python3"/subprocess.run([sys.executable"/' "$bs"
             echo "Patched build-supplicant.py to use sys.executable"
+            grep -n 'prepare-supplicant' "$bs" || true
           fi
 
-          if [ -f UniXNU-aston/drivers/Ath12kWifi/tools/prepare-supplicant.py ]; then
-            (cd UniXNU-aston/drivers/Ath12kWifi && python3 tools/prepare-supplicant.py) 2>&1 | tee /tmp/prepare-supplicant.log
+          ps=UniXNU-aston/drivers/Ath12kWifi/tools/prepare-supplicant.py
+          if [ -f "$ps" ]; then
+            mkdir -p "$WORK/logs"
+            (cd UniXNU-aston/drivers/Ath12kWifi && python3 tools/prepare-supplicant.py) 2>&1 | tee "$WORK/logs/prepare-supplicant.log"
             echo "prepare-supplicant.py exited with ${PIPESTATUS[0]}"
           fi
+
           exit 0
       - name: git sparse mode
         # Ath12kWifi's tools/fetch-sources.py clones with --sparse and adds root-anchored patterns ("/drivers/..."); the runner's
@@ -321,7 +318,6 @@ PY
             ${{ env.WORK }}/tree/build/xnu/fileset-reference/*/*-build.log
             ${{ env.WORK }}/tree/build/xnu/fileset-reference/*/native-stubs.c
             ${{ env.WORK }}/tree/build/xnu/fileset-reference/*/omitted-unavailable-forced-exports.json
-            /tmp/prepare-supplicant.log
       # A failed prelink can be rerun offline with emit_prelink.py and the iPhone17,2 kernelcache: the native kernel, the
       # release reference it is matched with, and the pairing map, so one CI run is enough to bisect a layout or binding error.
       - name: prelink inputs
