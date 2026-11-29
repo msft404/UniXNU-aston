@@ -127,12 +127,14 @@ jobs:
           bash UniXNU-aston/scripts/fetch-aston-drivers.sh UniXNU-aston
           rc=$?
           if [ "$rc" -ne 0 ]; then
-            echo "::warning::fetch-aston-drivers.sh exited with $rc; continuing because the drivers and FreeBSD source were fetched before the pin check"
+            echo "::warning::fetch-aston-drivers.sh exited with $rc; continuing because the drivers were fetched before the pin check"
           fi
           exit 0
-      - name: Pin FreeBSD and align python3
+      - name: Pin FreeBSD, fetch sources, align python3
         run: |
           set +e
+
+          git config --global core.sparseCheckoutCone false
 
           fb=UniXNU-aston/drivers/Ath12kWifi/deps/freebsd
           lock=95719d8a895bf8170851e9844d9b4092b1d2b6fe
@@ -156,6 +158,13 @@ jobs:
               export PATH="$py315:$PATH"
               echo "Prepended $py315 to PATH"
             fi
+          fi
+
+          fs=UniXNU-aston/drivers/Ath12kWifi/tools/fetch-sources.py
+          if [ -f "$fs" ]; then
+            echo "=== fetch-sources.py (download missing archives) ==="
+            (cd UniXNU-aston/drivers/Ath12kWifi && python3 tools/fetch-sources.py) 2>&1 | tail -80
+            echo "fetch-sources.py exited with ${PIPESTATUS[0]}"
           fi
 
           bs=UniXNU-aston/drivers/Ath12kWifi/tools/build-supplicant.py
@@ -266,7 +275,6 @@ jobs:
           # scratch buffer, now allocated at run time. Its firmware is not part of this build (root image object "Wifi").
           ASTON_WIFI: "1"
         run: |
-          set -x
           trap 'df -h . || true' EXIT
           ./unixnu defconfig aston_ios27_defconfig -D ../UniXNU-aston
           ./unixnu fetch -D ../UniXNU-aston
